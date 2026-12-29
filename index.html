@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wavelength Night</title>
+<meta name="theme-color" content="#1a1e3d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wavelength">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Figtree:wght@400;500;700&display=swap">
+<style>
+/* Layout: one-screen pass-the-phone app; scoreboard on top, a radio-style tuning dial as the hero, one action at the bottom. */
+:root{
+  --bg:#1a1e3d; --panel:#242a52; --line:#363d70; --ink:#f4efe6; --muted:#a9add3;
+  --face:#efe7d8; --faceInk:#2a2f5a;
+  --z2:#f6c667; --z3:#f0895b; --z4:#e2475c; --needle:#1a1e3d;
+  --teamA:#4fc7c9; --teamB:#c391f2;
+  --display:"Unbounded", "Arial Black", system-ui, sans-serif;
+  --body:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme:dark;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#wrap{max-width:460px;margin:0 auto;padding-inline:16px;padding-block:14px 20px;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:16px}
+.score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.team{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:var(--panel);border:2px solid transparent;min-width:0}
+.team.right{text-align:right}
+.team.active{border-color:var(--c)}
+.team .nm{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;color:var(--c);font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:6px}
+.team.right .nm{justify-content:flex-end}
+.team .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.team .nm svg{width:13px;height:13px;flex:none;opacity:.7}
+.team .nm:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.nmEdit{font-size:14px;font-weight:700;padding:4px 8px;border-radius:8px;border-color:var(--c);width:100%;box-sizing:border-box}
+.team.right .nmEdit{text-align:right}
+.team .pts{font-family:var(--display);font-weight:800;font-size:30px;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--ink)}
+.team button.pts{all:unset;cursor:pointer;font-family:var(--display);font-weight:800;font-size:30px;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--ink);border-bottom:2px dotted var(--line);align-self:flex-start}
+.team.right button.pts{align-self:flex-end}
+.team button.pts:focus-visible,.team .sb:focus-visible,.team .done:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.step{display:flex;align-items:center;gap:8px}
+.team.right .step{justify-content:flex-end}
+.team .sb{all:unset;cursor:pointer;width:32px;height:32px;border-radius:10px;background:var(--c);color:var(--bg);font-weight:800;font-size:22px;display:grid;place-items:center;line-height:1;flex:none}
+.team .done{all:unset;cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.goal{font-size:11px;color:var(--muted);text-align:center;letter-spacing:.08em;text-transform:uppercase;line-height:1.3}
+.goal b{display:block;font-family:var(--display);font-size:15px;color:var(--ink)}
+.stage{display:flex;flex-direction:column;gap:14px;flex:1}
+.kicker{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+h1,h2{font-family:var(--display);font-weight:700;margin:0;text-wrap:balance;line-height:1.15}
+h1{font-size:34px;letter-spacing:-.01em}
+h2{font-size:22px}
+p{margin:0;line-height:1.5;color:var(--muted)}
+p strong{color:var(--ink)}
+.dialbox{background:var(--panel);border-radius:22px;padding:18px 14px 14px;display:flex;flex-direction:column;gap:10px}
+svg.dial{width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+svg.dial.drag{cursor:grab}
+.ends{display:flex;justify-content:space-between;gap:12px}
+.ends span{font-family:var(--display);font-size:15px;font-weight:700;max-width:48%;line-height:1.2}
+.ends span:last-child{text-align:right}
+.ends span::before{content:"← ";color:var(--muted)}
+.ends span:last-child::before{content:""}
+.ends span:last-child::after{content:" →";color:var(--muted)}
+.readout{text-align:center;color:var(--muted);font-size:14px;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
+.readout b{font-family:var(--display);font-size:40px;color:var(--ink);vertical-align:-6px;margin-left:6px;font-variant-numeric:tabular-nums}
+.readout span{text-transform:none;letter-spacing:0;font-weight:500}
+.bands{transition:opacity .5s ease}
+.hiddenBands{opacity:0}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+button{font:inherit;font-weight:700;font-size:17px;border:0;border-radius:14px;padding:16px 18px;cursor:pointer;flex:1 1 140px;color:var(--bg);background:var(--ink);transition:transform .1s}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--z2);outline-offset:2px}
+button:disabled{opacity:.3;cursor:not-allowed}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.team-btn{background:var(--c);color:var(--bg)}
+.result{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.big{font-family:var(--display);font-weight:800;font-size:44px;line-height:1}
+.pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;background:var(--line);color:var(--ink)}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:flex;flex-direction:column;gap:6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--c)}
+input{font:inherit;font-size:17px;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);min-width:0}
+select{font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+.rules{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;border:1px solid var(--line)}
+.rules p{font-size:14px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.foot{display:flex;justify-content:center}
+.foot button{flex:0 0 auto;font-size:13px;padding:8px 14px;background:transparent;color:var(--muted);border:1px solid var(--line)}
+.foot button.armed{color:var(--z4);border-color:var(--z4)}
+@media (prefers-reduced-motion:reduce){.bands{transition:none}button{transition:none}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="score" id="score"></div>
+  <div class="stage" id="stage"></div>
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+const SPECTRUMS = [
+  ["Cold","Hot"],["Useless","Useful"],["Underrated","Overrated"],["Unhealthy food","Healthy food"],
+  ["Easy job","Hard job"],["Boring hobby","Exciting hobby"],["Cheap gift","Expensive gift"],
+  ["Normal at a wedding","Weird at a wedding"],["Bad superpower","Good superpower"],["Villain","Hero"],
+  ["Scary animal","Cute animal"],["Bad movie","Good movie"],["Forgettable","Unforgettable"],
+  ["Smells bad","Smells good"],["Old fashioned","Modern"],["Rough","Smooth"],["Quiet","Loud"],
+  ["Sad song","Happy song"],["Waste of money","Worth every shekel"],["Easy to spell","Hard to spell"],
+  ["Mild","Spicy"],["Tiny","Huge"],["Dangerous","Safe"],["Fake","Real"],["Rare","Common"],
+  ["Ugly","Beautiful"],["Bad breakfast","Great breakfast"],["Lazy","Hardworking"],
+  ["Worst place for a date","Best place for a date"],["Overpaid","Underpaid"],
+  ["Childish","Grown-up"],["Bad habit","Good habit"],["Hated chore","Fine chore"],
+  ["Ordinary","Fancy"],["Not a sandwich","A sandwich"],["Needs no skill","Needs lots of skill"],
+  ["Feels like summer","Feels like winter"],["Bad pet","Good pet"],["Mainstream","Niche"],
+  ["Short-lived","Lasts forever"],["Terrible name for a baby","Great name for a baby"],
+  ["Bad invention","Great invention"],["Soft","Hard"],["Funny","Serious"],
+  ["Easy to draw","Hard to draw"],["Low effort","High effort"],["Bad advice","Good advice"],
+  ["Calm","Stressful"],["Sport","Not a sport"],["Unhealthy drink","Healthy drink"],
+  ["Weak","Strong"],["Normal","Weird"],["Boring city","Exciting city"],
+  ["Bad first date","Great first date"],["Easy exam","Hard exam"],["Bad song for a wedding","Great song for a wedding"],
+  ["Overcooked","Undercooked"],["Bad street food","Great street food"],["Cheap car","Dream car"],
+  ["Bad vacation spot","Dream vacation spot"],["Unknown celebrity","Famous celebrity"],["Bad TV show","Great TV show"],
+  ["Morning person thing","Night owl thing"],["Bad excuse for being late","Great excuse for being late"],
+  ["Hard to say sorry for","Easy to say sorry for"],["Embarrassing","Impressive"],["Annoying sound","Relaxing sound"],
+  ["Bad app","Must-have app"],["Easy to learn","Hard to learn"],["Bad Ramadan dish","Best Ramadan dish"],
+  ["Mild insult","Savage insult"],["Bad sandwich","Perfect sandwich"],["Cheap date","Expensive date"],
+  ["Low-key party","Wild party"],["Bad dessert","Great dessert"],["Child's job","Adult's job"],
+  ["Survives a zombie apocalypse","Dies first in a zombie movie"],["Bad present for a kid","Best present for a kid"],
+  ["Underrated sport","Overrated sport"],["Bad smell at home","Good smell at home"],["Normal pet","Weird pet"],
+  ["Easy to find","Impossible to find"],["Tastes bad","Tastes amazing"],["Bad skill to have","Useful skill to have"],
+  ["Ugly building","Beautiful building"],["Unhealthy habit","Healthy habit"],["Boring job","Dream job"],
+  ["Cheap restaurant","Fancy restaurant"],["Bad thing to say to your boss","Good thing to say to your boss"],
+  ["Silent","Deafening"],["Light","Heavy"],["Short","Tall"],["Freezing","Boiling"],
+  ["Normal for a 5-year-old","Weird for a 5-year-old"],["Normal for a grandparent","Weird for a grandparent"],
+  ["Bad hiding spot","Great hiding spot"],["Bad movie snack","Great movie snack"],["Bad coffee order","Great coffee order"],
+  ["Uncomfortable","Comfortable"],["Bad thing to forget","Fine thing to forget"],["Bad roommate habit","Good roommate habit"],
+  ["Boring class","Fun class"],["Bad villain","Great villain"],["Bad superhero","Great superhero"],
+  ["Useless in an emergency","Useful in an emergency"],["Bad car color","Great car color"],["Cheap watch","Luxury watch"],
+  ["Bad breakfast for a kid","Great breakfast for a kid"],["Friendly","Rude"],["Easy to clean","Hard to clean"],
+  ["Smells like childhood","Smells brand new"],["Bad nickname","Great nickname"],["Bad pizza topping","Great pizza topping"],
+  ["Overrated food","Underrated food"],["Old person music","Young person music"],["Normal at work","Weird at work"],
+  ["Bad gift for a boss","Great gift for a boss"],["Bad drink with food","Great drink with food"],
+  ["Easy to fake","Hard to fake"],["Bad place to fall asleep","Great place to fall asleep"],
+  ["Underrated actor","Overrated actor"],["Bad game","Great game"],["Bad football team","Great football team"],
+  ["Bad sport to watch","Great sport to watch"],["Not worth the wait","Worth the wait"],
+  ["Bad wedding venue","Dream wedding venue"],["Small talk","Deep talk"],["Bad hotel feature","Great hotel feature"],
+  ["Ordinary skill","Superpower-level skill"],["Bad advice from a parent","Great advice from a parent"],
+  ["Plain","Colorful"],["Messy eater food","Clean eater food"],["Unlucky","Lucky"],["Cringe","Cool"],["Unpopular opinion","Popular opinion"],
+  ["Sweet","Salty"],["Clean","Messy"],["Cheap brand","Luxury brand"],["Wet","Dry"],
+  ["Bad gift for mom","Great gift for mom"],["Introvert activity","Extrovert activity"],
+  ["Easy to cook","Hard to cook"],["Ancient","Brand new"],["Bad topping","Good topping"],
+  ["Slow","Fast"],["Harmless crime","Serious crime"],["Bad smell in a car","Good smell in a car"]
+];
+const GOAL_OPTIONS = [5,10,15];
+
+let state = null;
+const fresh = (keep) => ({
+  teams:[{name:keep?.teams?.[0]?.name||"Team A",score:0},{name:keep?.teams?.[1]?.name||"Team B",score:0}],
+  goal: keep?.goal||10, turn:0, phase:"start", card:null, target:50, guess:50, bet:null, deck:[], last:null
+});
+
+/* Progress is saved on this phone after every change, so closing the app mid-game is safe. */
+let booting=true;
+function save(){
+  if(booting) return;
+  state.savedAt=Date.now();
+  try{localStorage.setItem("wl_state",JSON.stringify(state))}catch(e){}
+}
+function load(){ try{const s=localStorage.getItem("wl_state");return s?JSON.parse(s):null}catch(e){return null} }
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function drawCard(){
+  if(!state.deck.length) state.deck = shuffle(SPECTRUMS.map((_,i)=>i));
+  state.card = SPECTRUMS[state.deck.pop()];
+  state.target = Math.floor(Math.random()*11)*10;
+}
+
+/* ---------- dial geometry ---------- */
+const CX=100, CY=100, R=90;
+const pt=(v,r=R)=>{const a=Math.PI*v/100;return [CX-r*Math.cos(a), CY-r*Math.sin(a)]};
+function sector(v1,v2,r=R){
+  v1=Math.max(0,v1); v2=Math.min(100,v2); if(v2<=v1) return "";
+  const [x1,y1]=pt(v1,r),[x2,y2]=pt(v2,r);
+  return `M${CX},${CY} L${x1.toFixed(2)},${y1.toFixed(2)} A${r} ${r} 0 0 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z`;
+}
+const ZONES=[[25,"--z2",2],[15,"--z3",3],[5,"--z4",4]];
+const num=v=>Math.round(v/10);
+function scoreFor(g,t){const d=Math.abs(num(g)-num(t));return d===0?4:d===1?3:d===2?2:0}
+
+function dialSVG({bands, bandsHidden, needle, drag}){
+  let ticks="";
+  for(let i=0;i<=10;i++){const v=i*10,[a,b]=pt(v,R-2),[c,d]=pt(v,R-9),[tx,ty]=pt(v,R+9);
+    ticks+=`<line x1="${a.toFixed(2)}" y1="${b.toFixed(2)}" x2="${c.toFixed(2)}" y2="${d.toFixed(2)}" stroke="var(--faceInk)" stroke-opacity=".4" stroke-width="1"/>
+      <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="Unbounded,Arial Black,sans-serif" font-weight="700" font-size="8" fill="var(--muted)" class="n${i}">${i}</text>`}
+  let b="";
+  if(bands){
+    const t=state.target;
+    ZONES.forEach(([w,c,n])=>{b+=`<path d="${sector(t-w,t+w,R-1)}" fill="var(${c})"/>`});
+    ZONES.forEach(([w,c,n],i)=>{const off=i===2?0:(ZONES[i][0]+ZONES[i+1][0])/2;
+      [t-off,t+off].slice(0,i===2?1:2).forEach(v=>{if(v<1||v>99)return;const [x,y]=pt(v,R-14);
+        b+=`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="Unbounded,Arial Black,sans-serif" font-weight="800" font-size="7" fill="var(--faceInk)">${n}</text>`})});
+  }
+  let n="";
+  if(needle!=null){const [x,y]=pt(needle,R-4);
+    n=`<line x1="${CX}" y1="${CY}" x2="${x.toFixed(2)}" y2="${y.toFixed(2)}" stroke="var(--needle)" stroke-width="3" stroke-linecap="round"/>
+       <circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${drag?6:3.5}" fill="var(--needle)"/>`}
+  return `<svg class="dial${drag?" drag":""}" id="dial" viewBox="-12 -12 224 120" role="img" aria-label="Dial">
+    <path d="${sector(0,100)}" fill="var(--face)"/>
+    <g class="bands${bandsHidden?" hiddenBands":""}" id="bands">${b}</g>
+    ${ticks}
+    ${n}
+    <circle cx="${CX}" cy="${CY}" r="9" fill="var(--needle)"/>
+    <circle cx="${CX}" cy="${CY}" r="3.5" fill="var(--face)"/>
+  </svg>`;
+}
+function ends(){return `<div class="ends"><span>${state.card[0]}</span><span>${state.card[1]}</span></div>`}
+
+/* ---------- rendering ---------- */
+const $=s=>document.querySelector(s);
+const tc=i=>i===0?"var(--teamA)":"var(--teamB)";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const T=i=>esc(state.teams[i].name);
+
+let editingScore=null;
+function renderScore(){
+  const showActive=!["start","win"].includes(state.phase);
+  const box=i=>`<div class="team ${i?"right":""} ${showActive&&state.turn===i?"active":""}" style="--c:${tc(i)}">
+      <button class="nm" data-i="${i}" aria-label="Rename ${T(i)}"><span>${T(i)}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 2.5l2.5 2.5L6 12.5 3 13l.5-3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>${editingScore===i
+        ? `<div class="step"><button class="sb" data-d="-1" data-i="${i}" aria-label="Take a point from ${T(i)}">−</button><span class="pts">${state.teams[i].score}</span><button class="sb" data-d="1" data-i="${i}" aria-label="Give ${T(i)} a point">+</button></div><button class="done" data-i="${i}">Done</button>`
+        : `<button class="pts" data-i="${i}" aria-label="Edit ${T(i)}'s score">${state.teams[i].score}</button>`}</div>`;
+  $("#score").innerHTML = box(0)+`<div class="goal">First to<b>${state.goal}</b></div>`+box(1);
+  document.querySelectorAll("#score .nm").forEach(b=>b.onclick=()=>editName(+b.dataset.i,b));
+  document.querySelectorAll("#score button.pts").forEach(b=>b.onclick=()=>{editingScore=+b.dataset.i;renderScore()});
+  document.querySelectorAll("#score .sb").forEach(b=>b.onclick=()=>{
+    const t=state.teams[+b.dataset.i]; t.score=Math.max(0,t.score+(+b.dataset.d)); save(); renderScore();
+  });
+  document.querySelectorAll("#score .done").forEach(b=>b.onclick=()=>{editingScore=null;renderScore()});
+}
+function editName(i,btn){
+  const inp=document.createElement("input");
+  inp.className="nmEdit"; inp.id="rename"+i; inp.maxLength=16; inp.value=state.teams[i].name;
+  inp.style.setProperty("--c",tc(i));
+  btn.replaceWith(inp); inp.focus(); inp.select();
+  let done=false;
+  const finish=keep=>{ if(done) return; done=true;
+    if(keep){ const v=inp.value.trim(); if(v) state.teams[i].name=v; }
+    render(); };
+  inp.onkeydown=e=>{ if(e.key==="Enter") finish(true); if(e.key==="Escape") finish(false); };
+  inp.onblur=()=>finish(true);
+}
+
+let resetArmed=false;
+function renderFoot(){
+  if(state.phase==="start"){$("#foot").innerHTML="";return}
+  $("#foot").innerHTML=`<button id="reset" class="${resetArmed?"armed":""}">${resetArmed?"Tap again to end this game":"New game"}</button>`;
+  $("#reset").onclick=()=>{ if(resetArmed){resetArmed=false;state=fresh(state);render()} else {resetArmed=true;renderFoot();setTimeout(()=>{resetArmed=false;renderFoot()},3000)} };
+}
+
+let lastRender=0;
+document.addEventListener("click",e=>{
+  if(performance.now()-lastRender<450 && e.target.closest("#stage button")){e.stopPropagation();e.preventDefault()}
+},true);
+function render(){
+  lastRender=performance.now();
+  renderScore(); renderFoot(); save();
+  const st=$("#stage"), a=state.turn, o=1-a;
+  switch(state.phase){
+  case "start":
+    st.innerHTML=`
+      <span class="kicker">Six players · two teams of three</span>
+      <h1>Wavelength</h1>
+      <p>One player reads a secret target on the dial and gives a clue. Their team tunes the needle to where they think it is.</p>
+      <div class="names">
+        <label style="--c:var(--teamA)">Team 1<input id="n0" maxlength="16" value="${T(0)}"></label>
+        <label style="--c:var(--teamB)">Team 2<input id="n1" maxlength="16" value="${T(1)}"></label>
+      </div>
+      <label style="--c:var(--muted)">Play to<select id="goal">${GOAL_OPTIONS.map(g=>`<option ${g===state.goal?"selected":""}>${g}</option>`).join("")}</select></label>
+      <div class="rules">
+        <p><strong>Psychic</strong> sees the target and says one clue out loud.</p>
+        <p><strong>Their team</strong> drags the needle and locks in.</p>
+        <p><strong>The other team</strong> bets if the target is lower or higher than the guess for 1 point.</p>
+        <div class="legend"><span><i style="background:var(--z4)"></i>Exact 4</span><span><i style="background:var(--z3)"></i>Off by 1: 3</span><span><i style="background:var(--z2)"></i>Off by 2: 2</span></div>
+      </div>
+      <div class="btns"><button id="go">Start game</button></div>`;
+    $("#go").onclick=()=>{
+      state.teams[0].name=$("#n0").value.trim()||"Team A";
+      state.teams[1].name=$("#n1").value.trim()||"Team B";
+      state.goal=+$("#goal").value; state.phase="pass"; render();
+    };
+    break;
+
+  case "pass":
+    st.innerHTML=`
+      <span class="kicker">New round</span>
+      <h1><span style="color:${tc(a)}">${T(a)}</span>'s turn</h1>
+      <p>Hand the phone to ${T(a)}'s psychic. <strong>Everyone else, don't look at the screen.</strong></p>
+      <div class="dialbox">${dialSVG({needle:null})}</div>
+      <div class="btns"><button class="team-btn" style="--c:${tc(a)}" id="go">I'm ${T(a)}'s psychic, show me</button></div>`;
+    $("#go").onclick=()=>{drawCard();state.phase="psychic";render()};
+    break;
+
+  case "psychic":
+    st.innerHTML=`
+      <span class="kicker" style="color:${tc(a)}">${T(a)}'s psychic only</span>
+      <h2>Think of a clue that sits on the red bullseye</h2>
+      <div class="dialbox">${dialSVG({bands:true,needle:null})}${ends()}
+        <div class="readout">Target <b>${num(state.target)}</b> <span>out of 10</span></div></div>
+      <p>Your clue can be a thing, a person, a place or a joke only your group gets. Then hide the target and say it out loud.</p>
+      <div class="btns">
+        <button class="ghost" id="re">Different spectrum</button>
+        <button class="team-btn" style="--c:${tc(a)}" id="go">Hide target</button>
+      </div>`;
+    $("#re").onclick=()=>{drawCard();render()};
+    $("#go").onclick=()=>{state.guess=50;state.phase="guess";render()};
+    break;
+
+  case "guess":
+    st.innerHTML=`
+      <span class="kicker" style="color:${tc(a)}">${T(a)} is guessing</span>
+      <h2>Drag the needle to the clue</h2>
+      <div class="dialbox">${dialSVG({needle:state.guess,drag:true})}${ends()}
+        <div class="readout">Guess <b id="readout">${num(state.guess)}</b></div></div>
+      <p>Talk it over. The psychic stays quiet.</p>
+      <div class="btns"><button class="team-btn" style="--c:${tc(a)}" id="go">Lock in guess</button></div>`;
+    bindDrag();
+    $("#go").onclick=()=>{
+      if(scoreFor(state.guess,state.target)===4){
+        state.teams[a].score+=4; state.bet=null;
+        state.last={pts:4,bonus:0,actual:null}; state.phase="reveal";
+      } else state.phase="bet";
+      render();
+    };
+    break;
+
+  case "bet":
+    st.innerHTML=`
+      <span class="kicker" style="color:${tc(o)}">${T(o)}'s bet</span>
+      <h2>Is the target lower or higher than ${num(state.guess)}?</h2>
+      <div class="dialbox">${dialSVG({needle:state.guess})}${ends()}
+        <div class="readout">Guess <b>${num(state.guess)}</b></div></div>
+      <p>Get it right for 1 point.</p>
+      <div class="btns">
+        <button class="team-btn" style="--c:${tc(o)}" id="l" ${num(state.guess)===0?"disabled":""}>← Lower</button>
+        <button class="team-btn" style="--c:${tc(o)}" id="r" ${num(state.guess)===10?"disabled":""}>Higher →</button>
+      </div>`;
+    const bet=side=>{
+      state.bet=side;
+      const pts=scoreFor(state.guess,state.target);
+      const actual=num(state.target)<num(state.guess)?"left":"right";
+      const bonus=pts<4&&side===actual?1:0;
+      state.teams[a].score+=pts; state.teams[o].score+=bonus;
+      state.last={pts,bonus,actual}; state.phase="reveal"; render();
+    };
+    $("#l").onclick=()=>bet("left"); $("#r").onclick=()=>bet("right");
+    break;
+
+  case "reveal": {
+    const {pts,bonus,actual}=state.last;
+    const label=["Missed","","Near","Close","Bullseye!"][pts];
+    const [s0,s1]=[state.teams[0].score,state.teams[1].score];
+    const done=(s0>=state.goal||s1>=state.goal)&&s0!==s1;
+    st.innerHTML=`
+      <span class="kicker">Reveal</span>
+      <div class="dialbox">${dialSVG({bands:true,bandsHidden:true,needle:state.guess})}${ends()}
+        <div class="readout">Target <b>${num(state.target)}</b> <span>· guess ${num(state.guess)}</span></div></div>
+      <div class="result">
+        <span class="big" style="color:${pts?tc(a):"var(--muted)"}">${pts?"+"+pts:"0"}</span>
+        <h2>${label} ${pts?`for ${T(a)}`:""}</h2>
+        <span class="pill">${pts===4?`Exact hit · no bet for ${T(o)}`:`Target was ${actual==="left"?"lower":"higher"} · ${T(o)} ${bonus?"+1":"+0"}`}</span>
+      </div>
+      <div class="btns"><button id="go">${done?"See the winner":"Next round"}</button></div>`;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>$("#bands")?.classList.remove("hiddenBands")));
+    $("#go").onclick=()=>{ if(done){state.phase="win"} else {state.turn=o;state.phase="pass"} render(); };
+    break; }
+
+  case "win": {
+    const w=state.teams[0].score>state.teams[1].score?0:1;
+    st.innerHTML=`
+      <span class="kicker">Game over</span>
+      <h1 style="color:${tc(w)}">${T(w)} wins</h1>
+      <p>${state.teams[w].score} to ${state.teams[1-w].score}. Same teams again, or swap players around?</p>
+      <div class="btns">
+        <button class="ghost" id="ed">Change teams</button>
+        <button id="go">Play again</button>
+      </div>`;
+    $("#go").onclick=()=>{state=fresh(state);state.phase="pass";render()};
+    $("#ed").onclick=()=>{state=fresh(state);render()};
+    break; }
+  }
+}
+
+/* ---------- dragging the needle ---------- */
+function bindDrag(){
+  const svg=$("#dial");
+  const setFrom=e=>{
+    const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY;
+    const q=p.matrixTransform(svg.getScreenCTM().inverse());
+    let ang=Math.atan2(CY-q.y, q.x-CX); if(ang<0) ang = q.x<CX?Math.PI:0;
+    state.guess=Math.round(Math.max(0,Math.min(100,(1-ang/Math.PI)*100))/10)*10;
+    const ro=document.getElementById("readout"); if(ro) ro.textContent=num(state.guess);
+    const [x,y]=pt(state.guess,R-4);
+    const line=svg.querySelector("line[stroke-width='3']"), knob=line.nextElementSibling;
+    line.setAttribute("x2",x);line.setAttribute("y2",y);knob.setAttribute("cx",x);knob.setAttribute("cy",y);
+  };
+  let down=false;
+  svg.addEventListener("pointerdown",e=>{down=true;svg.setPointerCapture(e.pointerId);setFrom(e)});
+  svg.addEventListener("pointermove",e=>{if(down)setFrom(e)});
+  const up=()=>{if(down){down=false;save()}};
+  svg.addEventListener("pointerup",up); svg.addEventListener("pointercancel",up);
+}
+
+/* ---------- boot ---------- */
+function normalize(){
+  if(state.deckN!==SPECTRUMS.length){state.deck=[];state.deckN=SPECTRUMS.length}
+  state.target=Math.round(state.target/10)*10; state.guess=Math.round(state.guess/10)*10;
+}
+state = load() || fresh();
+normalize(); render(); booting=false;
+
+/* Offline support: lets the game open with no signal once it has been opened once. */
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
